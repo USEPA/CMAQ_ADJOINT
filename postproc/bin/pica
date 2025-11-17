@@ -1,0 +1,121 @@
+#!/bin/bash
+
+##append pictures
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ echo; echo
+ echo " pica -- append pictures"
+ echo "---------------------------------------------"
+ echo "       pica [options] files"
+ echo "         -ph: arrange pictures horizontally"
+ echo "             vertically by default"
+ echo "         -o: output file name"
+ echo "             pica.jpg by default"
+ echo "         -w: maximum width of the output file"
+ echo "             400 by default"
+ echo;echo
+ exit 1
+}
+
+function main {
+ init "$@"
+ preprocess
+ append
+ end
+}
+
+function init {
+ horizontal=false
+ wmax=400 ##maximum width
+ output=pica.jpg
+ files=""
+
+ while [ $# -gt 0 ]; do
+  case $1 in #(
+   -ph) horizontal=true;; #(horizontal; vertical by default
+   -o) shift; output=$1;; #(
+   -w) shift; wmax=$1;; #(
+   -h|-help) help;;
+   *) files=$files" $1";; #(
+  esac
+  shift
+ done
+
+##tmp output file name
+ ext=$(fe -e $output) ##use the same extension as the specified output
+ tmp=.picatmp$RANDOM$ext
+ while [ -f $tmp ]; do
+  tmp=.picatmp$RANDOM$ext
+ done
+}
+
+function preprocess {
+ if [ $horizontal = false ]; then
+#the vertical scenario
+  options="-append"
+## get the maximum width for resizing all files
+  wmaxi=0 ##maximum width of input image files
+  for file in $files; do
+###identify is a utility of imagemagick
+   width=$(identify $file| cut -d ' ' -f 3 | sed 's/\(.*\)x.*/\1/')
+   if [ $width -gt $wmaxi ]; then wmaxi=$width; fi
+  done
+
+###resize
+  ifiles=$files; files=""
+  for file in $ifiles; do
+   itmp=.picatmp$RANDOM$ext
+   while [ -f $tmp ]; do
+    itmp=.picatmp$RANDOM$ext
+   done
+   convert $file -resize $wmaxi $itmp 
+   files=$files" $itmp"
+  done
+ else
+#the horizontal scenario
+  options="+append"
+## get the maximum height for resizing all files
+  hmaxi=0 ##maximum height of input image files
+  for file in $files; do
+   height=$(identify $file| cut -d ' ' -f 3 | sed 's/.*x\(.*\)/\1/')
+   if [ $height -gt $hmaxi ]; then hmaxi=$height; fi
+  done
+
+  ifiles=$files; files=""
+  for file in $ifiles; do
+   itmp=.picatmp$RANDOM$ext
+   while [ -f $tmp ]; do
+    itmp=.picatmp$RANDOM$ext
+   done
+##10000 is just a big number so that only height is limited
+   convert $file -resize 10000x$hmaxi $itmp
+   files=$files" $itmp"
+  done
+ fi
+}
+
+function append {
+ convert -background '#FFF9E3' \
+  $files \
+  $options \
+  $tmp
+
+##limit the size of the final output
+ width=$(identify $tmp| cut -d ' ' -f 3 | sed 's/\(.*\)x.*/\1/')
+
+ if [ $width -gt $wmax ]; then
+  convert $tmp -resize $wmax $output
+ else
+  mv $tmp $output
+ fi
+}
+
+function end {
+ rm .picatmp*
+}
+
+main "$@"; exit 0

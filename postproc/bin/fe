@@ -1,0 +1,63 @@
+#!/bin/bash
+
+## print out the name and extension of a file
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ echo; echo
+ echo " fe [string]"
+ echo "     extract filename and extension from a given string"
+ echo "     print help if no argument or option '-h/-help' given"
+ echo; echo; exit 1
+}
+
+
+file=""
+extonly=false
+nameonly=false
+while [ $# -gt 0 ]; do
+ case $1 in 
+  -e) extonly=true;;
+  -f) nameonly=true;;
+  *) file="$1";;
+ esac
+ shift
+done
+
+if [ -z "$file" ]; then help; fi
+fileext=""
+
+function main {
+ if [ ! -d "$file" ]; then
+  file=$(basename "$file")
+  case "$file" in #(
+   *.tar.bz2 | *.tar.xz | *.tar.gz ) get "$file"; get "$filename";; #(
+   *) get "$file";;
+  esac
+ else
+  filename=$(basename "$file"); fi
+
+ if [ $extonly = true ]; then
+  echo "$fileext"
+ elif [ $nameonly = true ]; then
+  echo "$filename"
+ else
+  echo "filename: $filename"
+  echo "fileext: $fileext"
+ fi
+}
+
+function get {
+ file="$@"
+ ext=`echo "$file" | sed 's/^.*\(\.[^\.][^\.]*$\)/\1/'`
+ filename=`echo "$file" | sed 's/\.[^\.][^\.]*$//'`
+ if [ "$ext" = "$filename" ]; then
+  ext=''; fi
+ 
+ fileext=$ext$fileext
+}
+
+main; exit 0

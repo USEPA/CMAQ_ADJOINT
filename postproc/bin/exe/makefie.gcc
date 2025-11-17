@@ -1,0 +1,27 @@
+VPATH=../src
+
+FC    = gfortran
+
+##F_FLAGS    = -O0 -ggdb -fbacktrace -ffixed-line-length-132 \
+F_FLAGS    = -O2 -ffixed-line-length-132 \
+ -fd-lines-as-comments -I/cm/shared/apps/ioapi/gcc/64/3.1/Linux2_x86-64_gnu4.8.2_netcdf3.6.3
+
+# -fd-lines-as-code
+ 
+IOAPI = -L/cm/shared/apps/ioapi/gcc/64/3.1/Linux2_x86-64_gnu4.8.2_netcdf3.6.3 -lioapi
+NETCDF = -L/cm/shared/apps/netcdf/gcc/64/3.6.3-gnu4.8.2/lib -lnetcdf
+LIBRARIES = $(IOAPI) $(NETCDF)
+
+IOAPI_INC = $(HOME)/pkg/ioapi/3.0/fixed_src
+INCLUDES = \
+ -DSUBST_IOPARMS=\"$(IOAPI_INC)/PARMS3.EXT\" \
+ -DSUBST_IOFDESC=\"$(IOAPI_INC)/FDESC3.EXT\" \
+ -DSUBST_IODECL=\"$(IOAPI_INC)/IODECL3.EXT\"
+
+all: x1 x1lay
+
+x1: x1.F
+	$(FC) $(F_FLAGS) $(INCLUDES) $< $(LIBRARIES) -o $@
+
+x1lay: x1lay.F
+	$(FC) $(F_FLAGS) $(INCLUDES) $< $(LIBRARIES) -o $@

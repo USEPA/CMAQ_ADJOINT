@@ -1,0 +1,168 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ :
+}
+
+function main {
+ init "$@"
+ if [ "$datatype" = "int" ]; then
+  run_m3int-
+ exit 0; fi
+ get_spclist
+ get_unitlist
+ set_env
+ run_m3combo
+}
+
+function init {
+ input1=
+ input2=
+ spcs= #species list
+ output=
+ dict=var-spc-unit.dict ##dictionary file for variables
+ datatype=real
+
+  while [ $# -gt 0 ]; do
+  case "$1" in #(
+   -s) shift; spcs="$1";; #( optional
+   -o|-output) shift; output="$1";; #( optional
+   -int) datatype=int;;
+   -h|-help) help;; #(
+   *) if [ -z "$input1" ]; then input1="$1"; else input2="$1"; fi;;
+  esac
+  shift
+ done
+
+ if [ ! -f "$input1" ]; then
+  echo "error: file not valid"
+  echo "  input1: \"$input1\""
+  echo; exit 1; fi
+
+ if [ ! -f "$input2" ]; then
+  echo "error: file not valid"
+  echo "  input2: \"$input2\""
+  echo; exit 1; fi
+
+ if [ -z "$output" ]; then
+  output=x.ncf; fi
+}
+
+function get_spclist {
+ if [ -z "$spcs" ]; then
+  spcs=$(ncdump -h $input1 \
+        | grep ':VAR-LIST' \
+        | sed 's/^.*:VAR-LIST = "\(.*\)" ;/\1/')
+ fi
+
+ if [ ${#spcs} -gt 512 ]; then
+## maximum length used used in m3combo
+  tmp2=.var; cat /dev/null >$tmp2
+  vars=""
+  x=a;y=a
+  for spc in $spcs; do
+   var=$x$y
+   vars=$vars" "$var
+   echo $var >>$tmp2
+   y=$(echo "$y" | tr "a-zA-Z" "b-zA-Z_")
+   if [ $y = '_' ]; then
+    y=a
+    x=$(echo "$x" | tr "a-zA-Z" "b-zA-Z_")
+   fi
+  done
+ else
+  vars=$spcs
+ fi
+}
+
+function get_unitlist {
+ tmp=.tmp
+ ncdump -h $input1 \
+ | grep ':units' \
+ >$tmp
+
+ units=""
+
+ if [ ${#spcs} -gt 512 ]; then
+  tmp3=.spc-unit; cat /dev/null >$tmp3
+  for spc in $spcs; do
+   unit=$(cat $tmp \
+         | grep -P "\t$spc:units" \
+         | cut -d '"' -f2) 
+   echo $spc $unit >>$tmp3
+   unit="x" ##reset
+   units=$units" $unit"
+  done
+
+  paste $tmp2 $tmp3 >$dict
+  rm $tmp2 $tmp3
+ else
+  for spc in $spcs; do
+   unit=$(cat $tmp \
+         | grep -P "\t$spc:units" \
+         | cut -d '"' -f2) 
+   units=$units" $unit"
+  done
+ fi
+ rm $tmp
+}
+
+
+function set_env {
+ tmp=env.scr
+ echo "export input1=$input1" >$tmp
+ echo "export input2=$input2" >>$tmp
+ echo "export output=$output" >>$tmp
+ echo "export COMBO_FILES=input1,input2" >>$tmp
+ varlist=$(echo $vars | sed 's/  */,/g')
+ echo "export COMBO_VBLES=$varlist" >>$tmp
+ units=$(echo $units | sed 's/ /,/g')
+ echo "export COMBO_UNITS=$units" >>$tmp
+
+ if [ ${#spcs} -gt 512 ]; then
+  while read var spc unit; do
+   echo "export ${var}_VBLES=$spc,$spc" >>$tmp
+   echo "export ${var}_FILES=input1,input2" >>$tmp
+   echo "export ${var}_COEFS=1,-1" >>$tmp
+   echo "export ${var}_OFFSET=0" >>$tmp
+  done<$dict
+ else
+  for spc in $spcs; do
+   echo "export ${spc}_VBLES=$spc,$spc" >>$tmp
+   echo "export ${spc}_FILES=input1,input2" >>$tmp
+   echo "export ${spc}_COEFS=1,-1" >>$tmp
+   echo "export ${spc}_OFFSET=0" >>$tmp
+  done
+ fi
+
+ source $tmp
+ rm $tmp
+}
+
+function run_m3combo {
+m3combo <<EOF
+Y
+
+
+
+
+output
+EOF
+}
+
+function run_m3int- {
+ export input1=$input1
+ export input2=$input2 
+ export output=$output
+ export operator=2
+ binhome=$(dirname `which $0`)/exe
+ $binhome/m3op-int
+}
+
+
+main "$@"

@@ -1,0 +1,90 @@
+CMAQ Adjoint: A Quick Guide
+===========================
+
+The Adjoint Development Team
+
+
+As the title suggests this is a quick guide to compile and run the CMAQ
+Adjoint model; for more details about the adjoint please refer to the
+users manual.
+
+It should be noted though the users manual is written in mind with the
+model being hosted and released by the U.S. EPA. The code structure
+described in this guide is thus different from that present in the
+manual.
+
+
+## Code Structure ##
+
+* The continuous adjoint
+  * fwd/: the forward model
+  * bwd/: the backward model
+
+* The discrete adjoint: fwd-dadj/ and bwd-dadj/
+
+* The CVM: cvm/
+
+* Libraries
+  * lib/stenex: library for parallel job management
+  * lib/pario: library for parallel input/output
+
+* Postprocessing tools in postproc/
+
+* Documentation
+  * readme.md: this quick guide
+  * cmaq-adj-5.0-users-manual.pdf: the adjoint users manual
+
+
+## Installation ##
+
+* Prerequisites
+  * netCDF 3.6.3 or later
+  * IOAPI 3.0 or later
+  * MPI, e.g. OpenMPI. MPICH2, or MVAPICH2
+  * Fortran and C compilers
+
+* To compile and install the software, revise the makefiles accordingly
+  and then run make
+  * stenex and pario libraries need to be compiled before the FWD/BWD
+
+
+## Model Run ##
+
+* The input data can be downloaded from XXX
+
+* Run scripts are kept in the 'run' directory of each model. Revise
+  accordingly and then run
+
+* Run with a single science process
+  * comment out all science processes but the specific one to be tested
+    in sciproc.F
+  * recompile the code, revise the run script to, say, specify new
+    output directory, and run
+
+
+## Postprocessing ##
+
+Prerequisites: Gnuplot, NCL, Python, ImageMagick, I/O API m3tools
+
+Postprocessing tools for general usage
+* bin/gscatter: wrapper for Gnuplot for creating a scatter plot
+* bin/gtile: wrapper for Gnuplot for creating a tile plot
+* bin/ntile2: wrapper for NCL for side-by-side tile plots
+* bin/x1lay.sh: extract a layer of data from a netCDF file and save
+                as a txt file; bin/src/x1lay.F needs to be compiled
+* bin/x1.sh: extract the value of a species at a single cell;
+             bin/src/x1.F needs to be compiled
+
+Tools for specific tests in postproc/
+* plot-adj-cvm.sh: script to create a figure of two side-by-side tile
+  plots and one scatter plot for the adj-versus-cvm tests.
+* plot-adj-fdm.sh: script to create a figure of two side-by-side tile
+  plots and one scatter plot for the adj-versus-fdm tests.
+* pick-cells.sh: randomly select a number of cells for adj/cvm
+  comparison.
+* adj-fdm-test.1h.all-cells.sh: calculate sensitivities for point-wise
+  FDM/ADJ comparison for the full model
+* plot.jac.chem.sh: generate tile plots of Jacobian matrices for
+  chemistry
+
+

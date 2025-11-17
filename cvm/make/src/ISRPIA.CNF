@@ -1,0 +1,21 @@
+*** [ INPUT/OUTPUT PARAMETERS ] ***
+CREATE REPORT IN FILE? (.T.=yes, .F.=no, on screen)
+.T.
+CREATE SPREADSHEET FILE? (.T.=yes, .F.=no)
+.T.
+
+*** [ SOLUTION CONTROL ] ***
+Convergence criterion (DEFAULT:1.D-6)
+1.D-10
+Max iterations for bisection method (DEFAULT:100)
+100
+Sweeps for activity coef. calculation (DEFAULT:4)
+10
+Accuracy in activity coef. calculation (DEFAULT:5e-2)
+1e-10
+Subdivisions for root tracking (DEFAULT:5)
+5
+Method for binary activity coefs (0-online, 1-tables) (DEFAULT:1)
+0
+Force mass conservation to machine precision? (0-no, 1-yes) (DEFAULT:0)
+0

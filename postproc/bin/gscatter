@@ -1,0 +1,276 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ echo
+ echo " gscatter -- generate a scatter plot using gnuplot"
+ echo " -------------------------------------------"
+ echo 
+ echo "      usage: gscatter [options]"
+ echo
+ echo "         -n: dry run"
+ echo "    -i file: input  file with format \"x y data\""
+ echo "             '-i' can be dropped"
+ echo "-c c1:c2:c3: column numbers; c3 optional for colors"
+ echo "             default values are \"1:2\""
+ echo "     -cl cl: cblabel for c3"
+ echo "     -cr cr: range for c3"
+ echo "   -l l1:l2: x and y labels"
+ echo "             retrieved from file name by default"
+ echo "    -margin: set margins l:r:t:b"
+ echo "        -ns: no scaling"
+ echo "       -log: use logscale"
+ echo "  -o output: output filename (with no extension)"
+ echo "   -r r1:r2: data range"
+ echo "             retrieved from data file by default"
+ echo "     -fmt10: numbers by power to base 10"
+ echo "   -t title: no title by default"
+ echo "   -txt str: add a text label"
+ echo "             e.g., -txt \"R^2 = 1.\nslope = 1.\""
+ echo "    -s size: default size is 360 pixels"
+ echo "  -term XXX: set the terminal for gnuplot"
+ echo; echo
+ exit 1
+}
+
+function init {
+ dryrun=false
+ column="1:2"
+ cblabel=''
+ cr=''
+ cblog=false
+ label=''
+ margin=8:2:0:3 ##l:r:t:b
+ range=''
+ noscaling=false
+ fmt10=false
+ logscale=false
+ title=''
+ size=360 ##pixels
+ term=pngcairo
+ ofile=""
+ text=""
+
+ echo " processing options ..."
+ echo
+ while [ $# -gt 0 ]; do
+  case "$1" in #(
+   -n|--dryrun) dryrun=true;; #(
+   -i) shift; file=$1;; #(may be dropped
+   -c) shift; column=$1;; #(
+   -cl) shift; cblabel=$1;; #(
+   -cr) shift; cr=$1;; #(
+   -cblog) cblog=true;; #(
+   -l) shift; label=$1;; #(
+   -margin) shift; margin=$1;; #(
+   -o) shift; ofile=$1;; #(
+   -r) shift; range=$1;; #(
+   -ns) noscaling=true;; #(
+   -log) logscale=true;; #(
+   -fmt10) fmt10=true;; #(
+   -t) shift; title=$1;; #(
+   -txt) shift; text="$1";; #(
+   -s) shift; size=$1;; #(
+   -term) shift; term=$1;; #(
+   -h|-help) help;;
+   
+   *) file=$1;;
+  esac
+  shift
+ done
+
+ echo " check if input file exists ..."
+ if [ ! -f "$file" ]; then
+  echo; echo "error: File \"$file\" does not exist; exit"
+  echo; exit 2; fi
+ filename=`echo $file | sed 's/\.[^\.][^\.]*$//'`
+
+ xcol=$(echo $column | cut -d ':' -f 1)
+ ycol=$(echo $column | cut -d ':' -f 2)
+ ccol=$(echo $column | cut -d ':' -f 3)
+
+ if [ ! "$label" = "" ]; then
+  xlabel=$(echo $label | cut -d ':' -f 1)
+  ylabel=$(echo $label | cut -d ':' -f 2)
+ else
+  xlabel=`echo $filename | cut -d _ -f 2 | tr [:lower:] [:upper:]`
+  ylabel=`echo $filename | cut -d _ -f 3 | tr [:lower:] [:upper:]`
+ fi
+
+ if [ ! "$range" = "" ]; then
+  irangestr=$(echo $range | cut -d ':' -f 1)
+  irangeend=$(echo $range | cut -d ':' -f 2)
+ else
+  get_minmax
+  irangestr=`(echo $min1; echo $min2) | sort -g | head -1`
+  irangeend=`(echo $max1; echo $max2) | sort -g | tail -1`
+ fi
+
+ if [ $noscaling = false ]; then
+  scale=$(perl -e "print $irangeend - $irangestr + 0.5 * abs($irangeend+$irangestr)")
+  rangestr=$(perl -e "print $irangestr / $scale")
+  rangeend=$(perl -e "print $irangeend / $scale")
+  scale=$(perl -e "printf(\"%.6E\",$scale);")
+  labelx=$(perl -e "print $rangestr + 0.1*($rangeend - $rangestr)")
+  labely=$(perl -e "print $rangeend - 0.1*($rangeend - $rangestr)")
+  labelPosition="$labelx,$labely"
+ else
+  rangestr=$irangestr
+  rangeend=$irangeend
+  scale=1; fi
+
+## gnuplot setups
+ echo " set up gnuplot ..."
+ height=$size
+ width=$size
+ if [ -z "$ofile" ]; then ofile=$filename; fi
+ if [ $term = png ] || [ $term = pngcairo ]; then
+  output=${ofile}.png
+ elif [ $term = postscript ]; then
+  output=${ofile}.eps
+ fi
+
+#margins
+ lmargin=$(echo $margin | cut -d ':' -f 1)
+ rmargin=$(echo $margin | cut -d ':' -f 2)
+ tmargin=$(echo $margin | cut -d ':' -f 3)
+ bmargin=$(echo $margin | cut -d ':' -f 4)
+} 
+
+function dump_setup {
+ echo; echo
+ echo "    setups"
+ echo " ============"
+ echo " input data: $file"
+ echo "     xrange: $min1:$max1"
+ echo "     yrange: $min2:$max2"
+ echo "   xy range: $irangestr:$irangeend"
+ echo "    scaling: 1/$scale"
+ echo "  new range: $rangestr:$rangeend"
+ echo
+ echo "     output: $output"
+ echo "      title: $title"
+ echo "     xlabel: $xlabel"
+ echo "     ylabel: $ylabel"
+ echo "       size: ${size}x${size}"
+ echo 
+}
+
+function get_minmax {
+ mm=$(minmax -q -l -c $xcol "$file")
+ min1=$(echo "$mm" | awk '{print $1}')
+ max1=$(echo "$mm" | awk '{print $2}')
+
+ mm=$(minmax -q -l -c $ycol "$file")
+ min2=$(echo "$mm" | awk '{print $1}')
+ max2=$(echo "$mm" | awk '{print $2}')
+}
+
+function plot {
+ gnufile="gnu.tmp"
+ quote='"'
+ if [ $term = png ] || [ $term = pngcairo ]; then
+  terminal="set terminal $term enhanced font 'Helvetica-Bold,9' size $width,$height"
+ elif [ $term = postscript ]; then
+  terminal="set terminal $term eps enhanced color font 'Helvetica,24' linewidth 3"
+ fi
+
+ output="set output $quote${output}$quote"
+ quit="quit"
+ xrange="set xrange [$rangestr:$rangeend]"
+ yrange="set yrange [$rangestr:$rangeend]"
+
+ echo "$terminal ; \\" > $gnufile
+
+ if [ ! -z "$ccol" ]; then
+  echo "set palette maxcolors 1000; \\" >> $gnufile
+  echo "set palette defined ( \\" >> $gnufile
+  echo "0 \"blue\", \\" >> $gnufile
+  echo "249 \"green\", \\" >> $gnufile
+  echo "749 \"yellow\", \\" >> $gnufile
+  echo "999 \"red\"); \\" >> $gnufile
+
+  if [ ! -z "$cblabel" ]; then
+   ##PM_{2.5} ({/Symbol m}g/m^3)
+   echo "set cblabel \"$cblabel\"; \\" >> $gnufile
+  fi
+
+  if [ ! -z "$cr" ]; then
+   echo "set cbrange [$cr]; \\" >>$gnufile
+  fi
+  if [ $cblog = true ]; then
+   echo "set logscale cb; \\" >>$gnufile
+  fi
+
+  ##echo "set key left top; \\" >>$gnufile
+  ##gplot="plot $quote$file$quote u (\$${xcol}/${scale}):(\$${ycol}/${scale}):(\$${ccol}) with points lt palette pt 6 t $quote$quote,x lt -1 t $quote$quote, 2*x lt 3 lw 2 t ${quote}y=2x$quote"
+  gplot="plot $quote$file$quote u (\$${xcol}/${scale}):(\$${ycol}/${scale}):(\$${ccol}) with points lt palette pt 6 t $quote$quote,x lt -1 t $quote$quote"
+ else
+  gplot="plot $quote$file$quote u (\$${xcol}/${scale}):(\$${ycol}/${scale}) with points lt -1 pt 6 t $quote$quote,x lt -1 t $quote$quote"
+ fi
+
+ echo "set lmargin $lmargin; \\" >> $gnufile
+ echo "set rmargin $rmargin; \\" >> $gnufile
+ echo "set tmargin $tmargin; \\" >> $gnufile
+ echo "set bmargin $bmargin; \\" >> $gnufile
+ echo "set size square; \\" >> $gnufile
+#echo "set size ratio 2; \\" >> $gnufile
+ echo "set title $quote${title}$quote; \\" >> $gnufile
+
+ if [ $logscale = true ]; then
+  echo "set logscale x ; \\" >> $gnufile
+  echo "set logscale y ; \\" >> $gnufile
+ fi
+
+ if [ $term = png ] && [ $fmt10 = true ]; then
+  echo "set format x \"%L\" ; \\" >> $gnufile
+  xlabel=$xlabel'(POWER TO BASE 10)'
+  echo "set format y \"%L\" ; \\" >> $gnufile
+  ylabel=$ylabel'(POWER TO BASE 10)'
+ elif [ $fmt10 = true ]; then
+  echo "set format x \"10^{%L}\" ; \\" >> $gnufile
+  echo "set format y \"10^{%L}\" ; \\" >> $gnufile
+ fi
+
+ echo "set xlabel \"$xlabel\"; \\" >>$gnufile
+ echo "set ylabel \"$ylabel\"; \\" >>$gnufile
+ if [ $noscaling = false ]; then
+  echo "set label \"1 : $scale\" at $labelPosition; \\" >>$gnufile
+ fi
+
+ if [ ! -z "$text" ]; then
+  labelx=$(perl -e "print $rangestr + 0.1*($rangeend - $rangestr)")
+  labely=$(perl -e "print $rangeend - 0.15*($rangeend - $rangestr)")
+  labelPosition="$labelx,$labely"
+  echo "set label \"$text\" at $labelPosition; \\" >>$gnufile
+ fi
+ echo "$xrange ; \\" >> $gnufile
+ echo "$yrange ; \\" >> $gnufile
+ echo "$output ; \\" >> $gnufile
+ echo "$gplot ; \\" >> $gnufile
+ echo "$quit" >> $gnufile
+
+ gnuplot $gnufile
+}
+
+function cleanup {
+ rm $gnufile
+ echo " done."
+}
+
+function main {
+ echo "init ..."; init "$@"
+ echo "dump setups ..."; dump_setup
+ if [ ! $dryrun = true ]; then
+  echo "plot ..."; plot
+  echo "cleanup ..."; cleanup
+ fi
+}
+
+main "$@"
+
+exit 0

@@ -1,0 +1,313 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ echo
+ echo " gtile -- generate a tile plot using gnuplot"
+ echo " -------------------------------------------"
+ echo 
+ echo "      usage: gtile [options]"
+ echo
+ echo "         -n: dry run"
+ echo "    -i file: input  file with format \"x y data\""
+ echo "             \"-i\" can be absent"
+ echo "  -l labels: xlabel:ylabel"
+ echo "             no lables by default"
+ echo "-lc cblabel: cblabel"
+ echo "       -log: set logscale z"
+ echo "     -o str: use str as output filename"
+ echo "             (extension will be added automatically)"
+ echo "   -r r1:r2: data range"
+ echo "             retrieved from data file by default"
+ echo "    -cbfmti: data of integer type"
+ echo "    -cbfmtl: data of 10^X"
+ echo "    -cbfmte: data of %.2e"
+ echo "             default; %2.2f"
+ echo "    -xfmt10: numbers by power to base 10"
+ echo "    -yfmt10: numbers by power to base 10"
+ echo "  -xr r1:r2: xrange"
+ echo "             retrieved from data file by default"
+ echo "  -yr r1:r2: yrange"
+ echo "             retrieved from data file by default"
+ echo "  -xreverse: set xrange reverse"
+ echo "  -yreverse: set yrange reverse"
+ echo " -xtics str: set a text string for each value"
+ echo "              e.g., -xtics '(\"ASO4J\" 74,\"ASO4I\" 75)'"
+ echo "             to rotate the text by 90 degree:"
+ echo "              -xtics rotate str"
+ echo "             set spacing:"
+ echo "              -xtics \"0,1,73\""
+ echo " -ytics str: works as -xtics"
+ echo "     -ygrid: enable y gridline"
+ echo "   -ratio r: height/weight ratio"
+ echo "  -rc ratio: height/weight ratio of canvas"
+ echo "   -t title: no title by default"
+ echo "    -s size: default size is 360 pixels"
+ echo "    -margin: set margins l:r:t:b"
+ echo "             by default, 4:6:1:2"
+ echo "  -term XXX: set the terminal for gnuplot"
+ echo; echo
+ exit 1
+}
+
+function init {
+ dryrun=false
+ range=''
+ cbfmti=false
+ cbfmtl=false
+ cbfmte=false
+ xfmt10=false
+ xr=''
+ yr=''
+ xreverse=false
+ yreverse=false
+ xtics=''
+ ytics=''
+ yfmt10=false
+ logscale=false
+ title=''
+ label=''
+ cblabel=''
+ margin=4:6:1:2 ##l:r:t:b
+ size=360 ##pixels
+ ratio=1
+ rc=1
+ ygrid=false
+
+ term=pngcairo
+ filename=""
+ echo " processing options ..."
+ echo
+ while [ $# -gt 0 ]; do
+  case "$1" in #(
+   -n|--dryrun) dryrun=true;; #(
+   -i) shift; file=$1;; #(
+   -l) shift; label="$1";; #(
+   -lc) shift; cblabel="$1";; #(
+   -log) logscale=true;; #(
+   -r) shift; range=$1;; #(
+   -cbfmti) cbfmti=true;; #(
+   -cbfmtl) cbfmtl=true;; #(
+   -cbfmte) cbfmte=true;; #(
+   -o) shift; filename="$1";; #(
+   -r|-ratio) shift; ratio=$1;; #(
+   -rc) shift; rc=$1;; #(
+   -xr ) shift; xr="$1";; #(
+   -yr ) shift; yr="$1";; #(
+   -xreverse) xreverse=true;; #(
+   -yreverse) yreverse=true;; #(
+   -xtics ) shift; xtics="$1";; #(
+   -ytics ) shift; ytics="$1";; #(
+   -ygrid ) ygrid=true;; #(
+   -xfmt10) xfmt10=true;; #(
+   -yfmt10) yfmt10=true;; #(
+   -t) shift; title=$1;; #(
+   -s) shift; size=$1;; #(
+   -margin) shift; margin=$1;; #(
+   -term) shift; term=$1;; #(
+   -h|-help) help;;
+   
+   *) file=$1;;
+  esac
+  shift
+ done
+
+ echo " check if input file exists ..."
+ if [ ! -f "$file" ]; then
+  echo; echo "error: File \"$file\" does not exist; exit"
+  echo; exit 2; fi
+
+ if [ ! -z "$label" ]; then
+  xlabel=$(echo $label | cut -d ':' -f 1)
+  ylabel=$(echo $label | cut -d ':' -f 2)
+ fi
+
+ echo " retrieve column and row ranges from input data file ..."
+ if [ ! -z "$xr" ]; then
+  colstr=$(echo $xr | cut -d ':' -f 1)
+  colend=$(echo $xr | cut -d ':' -f 2)
+ else
+  colstr=$(head -n 1 $file | awk '{print $1}')
+  colend=$(tail -n 1 $file | awk '{print $1}')
+ fi
+ if [ ! -z "$yr" ]; then
+  rowstr=$(echo $yr | cut -d ':' -f 1)
+  rowend=$(echo $yr | cut -d ':' -f 2)
+ else
+  rowstr=$(head -n 1 $file | awk '{print $2}')
+  rowend=$(tail -n 1 $file | awk '{print $2}')
+ fi
+
+ echo " get data range ..."
+ if [ ! "$range" = "" ]; then
+  min=$(echo $range | cut -d ':' -f 1)
+  max=$(echo $range | cut -d ':' -f 2)
+ else
+  get_minmax; fi
+
+## gnuplot setups
+ echo " set up gnuplot ..."
+ height=$(perl -e "print $rc * $size")
+ width=$size
+ if [ -z "$filename" ]; then
+  filename=`echo $file | sed 's/\.[^\.][^\.]*$//'`; fi
+ if [ $term = png ] || [ $term = pngcairo ]; then
+  output=${filename}.png
+ elif [ $term = postscript ]; then
+  output=${filename}.eps
+ fi
+
+ cbrange="set cbrange [$min:$max]"
+ if [ $cbfmti = true ]; then
+  cbformat="set format cb \"%2.0f\""
+ elif [ $cbfmtl = true ]; then
+  cbformat="set format cb \"10^{%L}\""
+ elif [ $cbfmte = true ]; then
+  cbformat="set format cb \"%.2e\""
+ else
+#  cbformat="set format cb \"%2.2f\""; fi
+  cbformat=""; fi
+ if `echo $min | grep -E '^-' &>/dev/null` && \
+   ! `echo $max | grep -E '^-' &>/dev/null`; then
+  setpalette="set palette defined ($min \"blue\", `python -c "print ($min/2.)"` \"light-blue\", 0 \"white\", `python -c "print ($max/2.)"` \"greenyellow\", $max \"red\")"
+ else
+##  setpalette="set palette rgbformulae 21,15,-31"
+  setpalette="set palette rgbformulae 33,13,10" ##rainbow
+##  7,5,15   ... traditional pm3d (black-blue-red-yellow)
+##  3,11,6   ... green-red-violet
+##  23,28,3  ... ocean (green-blue-white); try also all other permutations
+##  21,22,23 ... hot (black-red-yellow-white)
+##  30,31,32 ... color printable on gray (black-blue-violet-yellow-white)
+##  34,35,36 ... AFM hot (black-red-yellow-white)
+ fi
+
+#margins
+ lmargin=$(echo $margin | cut -d ':' -f 1)
+ rmargin=$(echo $margin | cut -d ':' -f 2)
+ tmargin=$(echo $margin | cut -d ':' -f 3)
+ bmargin=$(echo $margin | cut -d ':' -f 4)
+}
+
+function dump_setup {
+ echo; echo
+ echo "    setups"
+ echo " ============"
+ echo " input data: $file"
+ echo " data range: $min:$max"
+ echo "  col range: $colstr:$colend"
+ echo "  row range: $rowstr:$rowend"
+ echo "   xreverse: $xreverse"
+ echo "   yreverse: $yreverse"
+ echo "      xtics: $xtics"
+ echo "      ytics: $ytics"
+ echo
+ echo "     output: $output"
+ echo "      title: $title"
+ echo "       size: ${size}x${size}"
+ echo 
+}
+
+function main {
+ init "$@"
+ echo "dump setups ..."; dump_setup
+ if [ ! $dryrun = true ]; then
+  echo "plot ..."; plot #&>/dev/null
+  echo "clean up ..."; cleanup; fi
+}
+
+function get_minmax {
+ mm=$(minmax -q -l -c 3 "$file")
+ min=$(echo "$mm" | awk '{print $1}')
+ max=$(echo "$mm" | awk '{print $2}')
+}
+
+function plot {
+ gnufile="gnu.tmp"
+ quote='"'
+ if [ $term = png ] || [ $term = pngcairo ]; then
+  terminal="set terminal $term enhanced font 'Helvetica,9' size $width,$height"
+ elif [ $term = postscript ]; then
+  terminal="set terminal $term eps enhanced color font 'Helvetica,24' linewidth 3"
+ fi
+
+ output="set output $quote${output}$quote"
+ quit="quit"
+# plottitle="1 : $scale"
+ xrange="set xrange [$colstr:$colend]"
+ yrange="set yrange [$rowstr:$rowend]"
+ if [ $xreverse = true ]; then
+  xrange=$xrange" reverse"; fi
+ if [ $yreverse = true ]; then
+  xrange=$yrange" reverse"; fi
+
+# gplot="plot $quote${file}$quote u 1:2:3 with image t $quote$plottitle$quote"
+ gplot="plot $quote${file}$quote u 1:2:3 with image t $quote$quote"
+
+ echo "$terminal ; \\" > $gnufile
+ echo "set lmargin $lmargin; \\" >> $gnufile
+ echo "set rmargin $rmargin; \\" >> $gnufile
+ echo "set tmargin $tmargin; \\" >> $gnufile
+ echo "set bmargin $bmargin; \\" >> $gnufile
+# echo "set size square; \\" >> $gnufile
+ echo "set size ratio $ratio; \\" >> $gnufile
+ echo "set title $quote${title}$quote; \\" >> $gnufile
+ if [ ! "$cbrange" = "" ]; then
+  echo "$cbrange ; \\" >>$gnufile; fi
+ if [ ! -z "$cblabel" ]; then
+  echo "set cblabel $quote$cblabel$quote; \\" >>$gnufile; fi
+ echo "$cbformat ; \\" >>$gnufile
+
+ if [ ! "$setpalette" = "" ]; then
+  echo "$setpalette ; \\" >>$gnufile; fi
+
+ if [ $logscale = true ]; then
+  echo "set logscale zcb ; \\" >>$gnufile; fi
+
+ if [ ! -z "$xtics" ]; then
+  echo "set xtics $xtics ; \\" >>$gnufile; fi
+ if [ ! -z "$ytics" ]; then
+  echo "set ytics $ytics ; \\" >>$gnufile; fi
+
+ if [ $ygrid = true ]; then
+  echo "set grid ytics front lt 1 lw 1 lc 1; \\" >> $gnufile; fi
+
+ if [ $term = png ] && [ $xfmt10 = true ]; then
+  echo "set format x \"%L\" ; \\" >> $gnufile
+  xlabel=$xlabel'(POWER TO BASE 10)'
+ elif [ $xfmt10 = true ]; then
+  echo "set format x \"10^{%L}\" ; \\" >> $gnufile
+ fi
+
+ if [ $term = png ] && [ $yfmt10 = true ]; then
+  echo "set format y \"%L\" ; \\" >> $gnufile
+  ylabel=$ylabel'(POWER TO BASE 10)'
+ elif [ $yfmt10 = true ]; then
+  echo "set format y \"10^{%L}\" ; \\" >> $gnufile
+ fi
+
+ if [ ! -z "$xlabel" ]; then
+  echo "set xlabel \"$xlabel\"; \\" >>$gnufile; fi
+ if [ ! -z "$ylabel" ]; then
+  echo "set ylabel \"$ylabel\"; \\" >>$gnufile; fi
+
+ echo "$xrange ; \\" >> $gnufile
+ echo "$yrange ; \\" >> $gnufile
+ echo "$output ; \\" >> $gnufile
+ echo "$gplot ; \\" >> $gnufile
+ echo "$quit" >> $gnufile
+
+ gnuplot $gnufile
+}
+
+function cleanup {
+ rm $gnufile
+ echo "done."
+}
+
+main "$@"
+
+exit 0

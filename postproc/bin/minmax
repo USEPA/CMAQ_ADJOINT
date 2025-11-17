@@ -1,0 +1,85 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ echo; echo
+ echo "  minmax: get the minimum, maximum, and absolute maximum value"
+ echo "          of a column of data"
+ echo "-----------------------------------------------------------------"
+ echo
+ echo "        usage: `basename $0` [options]"
+ echo
+ echo "         -c n: specify column number, n"
+ echo "           -i: input file"
+ echo "               \"-i\" can be omitted"
+ echo "           -l: print min, max and absmax in one line"
+ echo "           -r: print range str, \"min:max\""
+ echo "           -q: ignore NaN"
+ echo; echo; exit 1
+}
+
+col=1
+input=""
+list=false
+range=false
+ignorenan=false
+tmpfile=.tmpminmax
+
+while [ $# -gt 0 ]; do
+ case "$1" in #(
+  -c) shift; col=$1;; #(
+  -i) shift; input="$1";; #(
+  -l) list=true;; #(
+  -r) range=true;; #(
+  -q) ignorenan=true;; #(
+  -h|-help) help;; #(
+  *) input="$1";;
+ esac
+ shift
+done
+
+if [ ! -f "$input" ]; then
+ echo "err: file \"$input\" does not exist"
+ exit 2; fi
+
+if [ $ignorenan = true ]; then
+ file=$tmpfile
+ cat $input | grep -v NaN >$file
+else
+ file=$input
+fi
+
+##get the maximun column number in a file
+column_number=$(head -1 "$file" | wc -w)
+if [ $col -gt $column_number ]; then
+ echo "err: column number, $col, exceeds limit $column_number"
+ exit; fi
+
+##get min, max and absmax
+headtail=$(sort -g -k $col "$file" | sed -n '1p;$p' | awk "{print \$$col}")
+min=$(echo $headtail | awk '{print $1}')
+max=$(echo $headtail | awk '{print $2}')
+if `echo $min $max | grep NaN &>/dev/null`; then
+ absmax=NaN
+else
+ absmax=$(python -c "print (max(abs($min),abs($max)))")
+fi
+
+if [ $list = true ]; then
+ echo "$min $max $absmax"
+elif [ $range = true ]; then
+ echo "$min:$max"
+else
+ echo "min: $min"
+ echo "max: $max"
+ echo "absmax: $absmax"
+fi
+
+if [ $ignorenan ] && [ -f "$tmpfile" ]; then
+ rm $tmpfile; fi
+
+exit 0

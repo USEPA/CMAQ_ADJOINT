@@ -1,0 +1,71 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ :
+}
+
+function main {
+ init "$@"
+ llxy=$(lam2ll | grep Output)
+ llxy=$(echo $llxy | sed 's/^.*X *= *\([-0-9.][-0-9.]*\) *.*Y *= *\([-0-9.][-0-9.]*\) *$/\1 \2/')
+ lon=$(echo $llxy | cut -d ' ' -f 1)
+ lat=$(echo $llxy | cut -d ' ' -f 2)
+ if [ $oneline = false ]; then
+  echo "lon: $lon"
+  echo "lat: $lat"
+ else
+  echo "$lon $lat"
+ fi
+}
+
+function init {
+ oneline=false
+
+ while [ $# -gt 0 ]; do
+  case "$1" in 
+   -l|--one-line) oneline=true;;
+   *) if [ -z $x ]; then x=$1
+      else y=$1; fi;;
+  esac
+  shift
+ done
+
+ if [ -z $x ]; then x=-2736000.0; fi
+ if [ -z $y ]; then y=-2088000.0; fi
+
+ if [ -z $GRIDDESC ]; then
+  export GRIDDESC=~/data/sys/cmaq/input/matt/GRIDDESC3; fi
+ if [ -z $projection ]; then
+  projection=LAM_40N97W; fi
+ if [ -z $grid ]; then
+  grid=C_36_OAQPS; fi
+}
+
+function lam2ll {
+ projtool <<EOF
+Y
+2
+$projection
+4
+$grid
+9
+$x
+$y
+1
+EOF
+## Y: Continue with program? (Y/N) [Y] >>
+## 2:  Set up input  map projection by name                                 *
+## Enter GRIDDESC name for input projection ["LATLON"] >>LAM_40N97W
+## 4:  Set up input  grid &  projection by name                             *
+## 9:  Convert from input X-Y to output X-Y                                 *
+## 1:  Quit the program                                                     *
+}
+##     Output  X =         -2.12449400373538  Output  Y =          0.31610930401628
+
+main "$@"
+exit 0

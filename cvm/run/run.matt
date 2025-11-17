@@ -1,0 +1,169 @@
+#!/bin/bash
+
+function main {
+ echo init; init "$@"
+ echo "running..."; run
+ cleanup; echo "done: $0"
+}
+
+function init {
+##npcol and nprow given in run.sh
+ export NPCOL_NPROW="$npcol $nprow"
+
+ ymd_y=$1
+ ymd_m=$2
+ ymd_d=$3
+ ymddate=${ymd_y}${ymd_m}${ymd_d}
+ echo $ymddate
+ STDATE=$(date -d "$ymd_y/$ymd_m/$ymd_d" +%Y%j)
+ echo "STDATE=$STDATE"
+
+ duration=24 #unit: hours
+
+ M3DATA=$HOME/data/sys/cmaq/input/matt   #input files directory
+ OUTDIR=$tdir
+
+##execsuffix defined in run.sh
+ EXEC=cvm$execsuffix
+ execDir=../make
+
+# STDATE=2008092       # beginning date
+ STTIME=000000        # beginning GMT time (HHMMSS)
+ NSTEPS=${duration}0000        # time duration (HHMMSS) for this run
+ TSTEP=010000        # output time step interval (HHMMSS)
+
+ #> max sync time step (sec) (default is 720)
+ export CTM_MAXSYNC=720
+#> min sync time step (sec) (default is 60)
+ export CTM_MINSYNC=720 
+
+#> Kz min on flag [ T | Y | F | N ]
+# export KZMIN=N
+
+#> turn off excess WRITE3 logging
+ export IOAPI_LOG_WRITE=F
+ 
+#> stop on inconsistent input file [ T | Y | F | N ]
+ export FL_ERR_STOP=F
+
+#> output files and directories
+ outsuffix="_$STDATE"
+ CONCfile="CONC"$outsuffix.ncf               # CTM_CONC_1
+ ACONCfile="ACONC"$outsuffix.ncf              # CTM_ACONC_1
+ CGRIDfile="CGRID"$outsuffix.ncf              # CTM_CGRID_1
+ SGRIDfile="SGRID"$outsuffix.ncf              # sens file
+ DD1file="DRYDEP"$outsuffix.ncf             # CTM_DRY_DEP_1
+ WD1file="WETDEP1"$outsuffix.ncf            # CTM_WET_DEP_1
+ WD2file="WETDEP2"$outsuffix.ncf            # CTM_WET_DEP_2
+ SS1file="SSEMIS1"$outsuffix.ncf            # CTM_SSEMIS_1
+ AV1file="AEROVIS"$outsuffix.ncf            # CTM_VIS_1
+ AD1file="AERODIAM"$outsuffix.ncf           # CTM_DIAM_1
+ PA1file="PA_1"$outsuffix.ncf               # CTM_IPR_1
+ PA2file="PA_2"$outsuffix.ncf               # CTM_IPR_2
+ PA3file="PA_3"$outsuffix.ncf               # CTM_IPR_3
+ IRR1file="IRR_1"$outsuffix.ncf              # CTM_IRR_1
+ IRR2file="IRR_2"$outsuffix.ncf              # CTM_IRR_2
+ IRR3file="IRR_3"$outsuffix.ncf              # CTM_IRR_3
+ RJ1file="RJ_1"$outsuffix.ncf               # CTM_RJ_1
+ RJ2file="RJ_2"$outsuffix.ncf               # CTM_RJ_2
+
+##
+ export ADJ_CHEM_CHK="$CHKDIR/CHEM_CHK$outsuffix -v"
+
+ export CTM_XFIRST_OUT="$OUTDIR/XFIRST$outsuffix"
+
+#> set ancillary log file name extensions
+ export CTM_APPL=$EXEC
+
+#> set floor file (neg concs)
+ export FLOOR_FILE=$OUTDIR/floor
+
+#> horizontal grid defn; check GRIDDESC file for GRID_NAME options
+ export GRID_NAME=C_36_OAQPS
+ export GRIDDESC=$M3DATA/GRIDDESC3
+
+#> species for integral average conc
+ export AVG_CONC_SPCS="O3 NO CO NO2 ASO4I ASO4J NH3"
+
+#> layer range for integral average conc
+ export ACONC_BLEV_ELEV=" 1 1"
+
+#> input files
+ OCEANpath=$M3DATA/emis/2008
+ OCEANfile=us36_surf.ncf
+
+ EMISpath=$M3DATA/emis/2008
+ EMISfile=emis_mole_all_${ymddate}_36US1_cmaq_cb05_soa_2008af_08b2.ncf
+ 
+ if [ "$STDATE" = "2008092" ]; then
+  GC_ICpath=$M3DATA/icon
+  GC_ICfile=ICON_cb05cl_ae5_aq_default_24L_36US
+ else
+  GC_ICpath=$tdir
+  GC_ICfile=CGRID_$((STDATE-1)).ncf
+ fi
+
+ GC_BCpath=$M3DATA/bcon
+ GC_BCfile=BCON_cb05cl_ae5_aq_default_24L_36US
+ 
+ METpath=$M3DATA/M_04_2008
+ extn=${ymddate/20}
+ GC2file=GRIDCRO2D_${extn}
+ GD2file=GRIDDOT2D_${extn}
+ MC2file=METCRO2D_${extn}
+ MD3file=METDOT3D_${extn}
+ MC3file=METCRO3D_${extn}
+ MB3file=METBDY3D_${extn}
+ 
+ TR_DVpath=$METpath
+ TR_DVfile=$MC2file
+ 
+ JVALpath=$M3DATA/jproc
+ JVALfile=JTABLE_${STDATE}
+
+ AE_ICpath=$GC_ICpath
+ NR_ICpath=$GC_ICpath
+ TR_ICpath=$GC_ICpath
+ AE_ICfile=$GC_ICfile
+ NR_ICfile=$GC_ICfile
+ TR_ICfile=$GC_ICfile
+
+ AE_BCpath=$GC_BCpath
+ NR_BCpath=$GC_BCpath
+ TR_BCpath=$GC_BCpath
+ AE_BCfile=$GC_BCfile
+ NR_BCfile=$GC_BCfile
+ TR_BCfile=$GC_BCfile
+
+#> input and output files and directories (boilerplate)
+ source in_out.q
+
+ export CTM_STDATE=$STDATE
+ export CTM_STTIME=$STTIME
+ export CTM_RUNLEN=$NSTEPS
+ export CTM_TSTEP=$TSTEP
+ export CTM_PROGNAME=$EXEC
+}
+
+function run {
+ rm CTM* >&/dev/null
+ ls -l $mpirun
+ mkdir -p $tdir/log-time 
+ log_file=$tdir/log-time/log$outsuffix.txt
+ echo "working dir: `pwd`" | tee $log_file
+ ls -l $execDir/$EXEC | tee -a $log_file
+ if [ "$yn_slurm" = Y ]; then
+  (time  $mpirun $execDir/$EXEC) 2>$tdir/log-time/time$outsuffix.txt | tee -a $log_file
+ else
+  (time  $mpirun -np $nprocs --hostfile dena.txt gdb $execDir/$EXEC) 2>$tdir/log-time/time$outsuffix.txt | tee -a $log_file
+ fi
+ }
+
+function cleanup {
+ mv FLOOR_* ${tdir} >&/dev/null
+ cp $0 ${tdir}
+ cp run.sh dena.txt $tdir
+}
+
+main "$@"
+exit 0

@@ -1,0 +1,182 @@
+#!/bin/sh
+
+ MODEL = cvm_ifort
+
+#ifort 
+ FC    = /opt/intel/Compiler/11.1/080/bin/intel64/ifort
+ CC    = /usr/bin/gcc
+ 
+ F_FLAGS    = -extend-source 132 -w95 -O0 -g -check bounds -fp-stack-check -traceback \
+ -fpconstant -fp-model source \
+ -I. -I/models/cmaq_ifort/lib/stenex/Darwin10_i386
+# -xT -ip -mdynamic-no-pic -warn declarations -recursive
+ C_FLAGS = -g -O0 -arch x86_64
+ LINK_FLAGS =
+ 
+ CPP_FLAGS  =    \
+ -DINTERPB=INTERP3 \
+ -DSUBST_MODULES=NOOP_MODULES \
+ -DSUBST_BARRIER=NOOP_BARRIER \
+ -DSUBST_GLOBAL_MAX=NOOP_GLOBAL_MAX \
+ -DSUBST_GLOBAL_MIN=NOOP_GLOBAL_MIN \
+ -DSUBST_GLOBAL_MIN_DATA=NOOP_GLOBAL_MIN_DATA \
+ -DSUBST_GLOBAL_TO_LOCAL_COORD=NOOP_GLOBAL_TO_LOCAL_COORD \
+ -DSUBST_GLOBAL_SUM=NOOP_GLOBAL_SUM \
+ -DSUBST_GLOBAL_LOGICAL=NOOP_GLOBAL_LOGICAL \
+ -DSUBST_LOOP_INDEX=NOOP_LOOP_INDEX \
+ -DSUBST_SUBGRID_INDEX=NOOP_SUBGRID_INDEX \
+ -DSUBST_HI_LO_BND_PE=NOOP_HI_LO_BND_PE \
+ -DSUBST_SUM_CHK=NOOP_SUM_CHK \
+ -DSUBST_INIT_ARRAY=NOOP_INIT_ARRAY \
+ -DSUBST_COMM=NOOP_COMM \
+ -DSUBST_MY_REGION=NOOP_MY_REGION \
+ -DSUBST_SLICE=NOOP_SLICE \
+ -DSUBST_GATHER=NOOP_GATHER \
+ -DSUBST_DATA_COPY=NOOP_DATA_COPY \
+ -DSUBST_IN_SYN=NOOP_IN_SYN \
+ -DIncl
+
+ SEF90_NOOP = -L/models/cmaq_ifort/lib/stenex/Darwin10_i386 -lsef90_noop 
+ IOAPI = -L/models/cmaq_ifort/lib/ioapi_3/Darwin10 -lioapi 
+ NETCDF = -L/models/cmaq_ifort/lib/netCDF/Darwin10 -lnetcdf
+ LIBRARIES = $(SEF90_NOOP) $(IOAPI) $(NETCDF)
+ 
+ BASE_INC = /models/cmaq_ifort/models/include/release
+ IOAPI_INC = /models/cmaq_ifort/lib/ioapi_3/Darwin10/fixed_src
+ MECH_INC = /models/cmaq_ifort/models/include/release/cb05cl_ae5_aq
+ TRAC_INC = /models/cmaq_ifort/models/include/release/trac0
+
+ INCLUDES = \
+ -DSUBST_GRID_ID= \
+ -DSUBST_PE_COMM=\"$(BASE_INC)/PE_COMM.EXT\" \
+ -DSUBST_CONST=\"$(BASE_INC)/CONST.EXT\" \
+ -DSUBST_FILES_ID=\"$(BASE_INC)/FILES_CTM.EXT\" \
+ -DSUBST_EMPR_VD=\"$(BASE_INC)/EMISPRM.vdif.EXT\" \
+ -DSUBST_EMPR_CH=\"$(BASE_INC)/EMISPRM.chem.EXT\" \
+ -DSUBST_IOPARMS=\"$(IOAPI_INC)/PARMS3.EXT\" \
+ -DSUBST_IOFDESC=\"$(IOAPI_INC)/FDESC3.EXT\" \
+ -DSUBST_IODECL=\"$(IOAPI_INC)/IODECL3.EXT\" \
+ -DSUBST_RXCMMN=\"$(MECH_INC)/RXCM.EXT\" \
+ -DSUBST_RXDATA=\"$(MECH_INC)/RXDT.EXT\" \
+ -DSUBST_GC_SPC=\"$(MECH_INC)/GC_SPC.EXT\" \
+ -DSUBST_GC_EMIS=\"$(MECH_INC)/GC_EMIS.EXT\" \
+ -DSUBST_GC_ICBC=\"$(MECH_INC)/GC_ICBC.EXT\" \
+ -DSUBST_GC_DIFF=\"$(MECH_INC)/GC_DIFF.EXT\" \
+ -DSUBST_GC_DDEP=\"$(MECH_INC)/GC_DDEP.EXT\" \
+ -DSUBST_GC_DEPV=\"$(MECH_INC)/GC_DEPV.EXT\" \
+ -DSUBST_GC_ADV=\"$(MECH_INC)/GC_ADV.EXT\" \
+ -DSUBST_GC_CONC=\"$(MECH_INC)/GC_CONC.EXT\" \
+ -DSUBST_GC_G2AE=\"$(MECH_INC)/GC_G2AE.EXT\" \
+ -DSUBST_GC_G2AQ=\"$(MECH_INC)/GC_G2AQ.EXT\" \
+ -DSUBST_GC_SCAV=\"$(MECH_INC)/GC_SCAV.EXT\" \
+ -DSUBST_GC_WDEP=\"$(MECH_INC)/GC_WDEP.EXT\" \
+ -DSUBST_AE_SPC=\"$(MECH_INC)/AE_SPC.EXT\" \
+ -DSUBST_AE_EMIS=\"$(MECH_INC)/AE_EMIS.EXT\" \
+ -DSUBST_AE_ICBC=\"$(MECH_INC)/AE_ICBC.EXT\" \
+ -DSUBST_AE_DIFF=\"$(MECH_INC)/AE_DIFF.EXT\" \
+ -DSUBST_AE_DDEP=\"$(MECH_INC)/AE_DDEP.EXT\" \
+ -DSUBST_AE_DEPV=\"$(MECH_INC)/AE_DEPV.EXT\" \
+ -DSUBST_AE_ADV=\"$(MECH_INC)/AE_ADV.EXT\" \
+ -DSUBST_AE_CONC=\"$(MECH_INC)/AE_CONC.EXT\" \
+ -DSUBST_AE_A2AQ=\"$(MECH_INC)/AE_A2AQ.EXT\" \
+ -DSUBST_AE_SCAV=\"$(MECH_INC)/AE_SCAV.EXT\" \
+ -DSUBST_AE_WDEP=\"$(MECH_INC)/AE_WDEP.EXT\" \
+ -DSUBST_NR_SPC=\"$(MECH_INC)/NR_SPC.EXT\" \
+ -DSUBST_NR_EMIS=\"$(MECH_INC)/NR_EMIS.EXT\" \
+ -DSUBST_NR_ICBC=\"$(MECH_INC)/NR_ICBC.EXT\" \
+ -DSUBST_NR_DIFF=\"$(MECH_INC)/NR_DIFF.EXT\" \
+ -DSUBST_NR_DDEP=\"$(MECH_INC)/NR_DDEP.EXT\" \
+ -DSUBST_NR_DEPV=\"$(MECH_INC)/NR_DEPV.EXT\" \
+ -DSUBST_NR_ADV=\"$(MECH_INC)/NR_ADV.EXT\" \
+ -DSUBST_NR_N2AE=\"$(MECH_INC)/NR_N2AE.EXT\" \
+ -DSUBST_NR_CONC=\"$(MECH_INC)/NR_CONC.EXT\" \
+ -DSUBST_NR_N2AQ=\"$(MECH_INC)/NR_N2AQ.EXT\" \
+ -DSUBST_NR_SCAV=\"$(MECH_INC)/NR_SCAV.EXT\" \
+ -DSUBST_NR_WDEP=\"$(MECH_INC)/NR_WDEP.EXT\" \
+ -DSUBST_TR_SPC=\"$(TRAC_INC)/TR_SPC.EXT\" \
+ -DSUBST_TR_EMIS=\"$(TRAC_INC)/TR_EMIS.EXT\" \
+ -DSUBST_TR_ICBC=\"$(TRAC_INC)/TR_ICBC.EXT\" \
+ -DSUBST_TR_DIFF=\"$(TRAC_INC)/TR_DIFF.EXT\" \
+ -DSUBST_TR_DDEP=\"$(TRAC_INC)/TR_DDEP.EXT\" \
+ -DSUBST_TR_DEPV=\"$(TRAC_INC)/TR_DEPV.EXT\" \
+ -DSUBST_TR_ADV=\"$(TRAC_INC)/TR_ADV.EXT\" \
+ -DSUBST_TR_T2AQ=\"$(TRAC_INC)/TR_T2AQ.EXT\" \
+ -DSUBST_TR_SCAV=\"$(TRAC_INC)/TR_SCAV.EXT\" \
+ -DSUBST_TR_WDEP=\"$(TRAC_INC)/TR_WDEP.EXT\" \
+ -DSUBST_PACTL_ID=\"$(BASE_INC)/pa_noop/PA_CTL.EXT\" \
+ -DSUBST_PACMN_ID=\"$(BASE_INC)/pa_noop/PA_CMN.EXT\" \
+ -DSUBST_PADAT_ID=\"$(BASE_INC)/pa_noop/PA_DAT.EXT\"
+ 
+ OBJECTS=\
+ CGRID_SPCS.o \
+ HGRD_DEFN.o \
+ MET_DATA.o \
+ AERO_DATA.o \
+ PRECURSOR_DATA.o \
+ SOA_DEFN.o \
+ VGRD_DEFN.o \
+ AVG_CONC.o \
+ GRID_CONF.o \
+ WVEL_DEFN.o \
+ PCGRID_DEFN.o \
+ PAGRD_DEFN.o \
+ STD_CONC.o \
+ ISOCOM_F.o \
+ ISOFWD_F.o \
+ advstep.o \
+ aero_driver.o \
+ aero_subs.o \
+ cksummer.o \
+ coags.o \
+ diffmsg.o \
+ driver.o \
+ findex.o \
+ flcheck.o \
+ get_envlist.o \
+ get_pcontrol.o \
+ getpar.o \
+ grdcheck.o \
+ hcontvel.o \
+ hetchem.o \
+ initscen.o \
+ load_cgrid.o \
+ lstepf.o \
+ opconc.o \
+ opdiam.o \
+ opvis.o \
+ par_init_noop.o \
+ par_term_noop.o \
+ sciproc.o \
+ setup_logdev.o \
+ subhdomain.o \
+ subhfile.o \
+ szsubs.o \
+ AQ_DATA.o \
+ acmcld.o \
+ cldproc_acm.o \
+ convcld_acm.o \
+ getalpha.o \
+ rescld.o \
+ scavwdep.o \
+ set_aeconcmin.o \
+ indexn.o \
+ hlconst.o
+ 
+ 
+
+.SUFFIXES: .F .f .c
+
+$(MODEL): $(OBJECTS)
+	$(FC) $(LINK_FLAGS) $(OBJECTS) $(LIBRARIES) -o $@
+
+.F.o:
+	$(FC) -c $(F_FLAGS) $(CPP_FLAGS) $(INCLUDES) $<
+
+.f.o:
+	$(FC) $(F_FLAGS) -c $<
+
+.c.o:
+	$(CC) $(C_FLAGS) -c $<
+
+clean:
+	rm -f *.o *.mod

@@ -1,0 +1,358 @@
+#!/bin/bash
+
+##
+## shunliu zhao
+## carleton university
+##
+
+function help {
+ exit 0
+}
+
+function main {
+ init "$@"
+ plot
+}
+
+function init {
+ debug=false
+ input1=
+ input2=
+ input3= #for semi-normlization
+ spc=
+ spc2=
+ spc3=
+ title=
+ title2=
+ output=
+ layer=0
+ tstep=0
+ tstep2=
+ tstep3=
+ scale=1
+ scale2=1
+ smooth=false
+ range=
+ unit=
+ scatter=false
+ ##example of unit:"(~F33~m~F~g/m~S~3~N~) / ppmV"
+ ##  ~F33~m greek letter, mu
+ ##  ~F~ back to normal font
+ ##  ~S~ use superscript; ~N~ back to normal
+ ##  ~B~ use subscript
+
+ while [ $# -gt 0 ]; do
+  case "$1" in #(
+   -i|-input) shift; if [ -z "$input1" ]; then input1="$1"; else input2="$1"; fi;; #( '-i' could be omitted
+   -l|-layer) shift; layer="$1";; #( optional; 0 by default
+   -o|-output) shift; output="$1";; #( optional
+   -r|-range) shift; range=$1;; #(
+   -s|-spc) shift; spc="$1";; #( mandatory species name
+   -s2|-spc2) shift; spc2="$1";; #( optional species name
+   -s3|-spc3) shift; spc3="$1";; #( if present, seminormalize
+   -scale) shift; scale=$1;; #( scale factor
+   -scale2) shift; scale2=$1;; #( scale factor for spc2
+   -sm|-smooth) smooth=true;; #( fillmode = raster by default
+   -t|-title) shift; title="$1";; #( no title by default
+   -t2|-title2) shift; title2="$1";; #( no title by default
+   -ts|-tstep) shift; tstep=$1;; #( optional; 0 by default
+   -ts2|-tstep2) shift; tstep2=$1;; #( optional; same as tstep by default
+   -ts3|-tstep3) shift; tstep3=$1;; #( optional; same as tstep by default
+   -u | -unit ) shift; unit="$1";; #(
+   -scatter) scatter=true;; #(
+   -h|-help) help;; #(
+   -dbg|-debug ) debug=true;; #(
+   *) if [ -z "$input1" ]; then
+       input1="$1"
+      elif [ -z "$input2" ]; then
+       input2="$1"
+      else input3="$1"; fi;;
+  esac
+  shift
+ done
+
+ if [ -z "$tstep2" ]; then
+  tstep2=$tstep
+  tstep3=$tstep; fi
+
+ if [ -z "$spc2" ]; then
+  spc2=$spc; fi
+
+ if [ ! -z $spc3 ]; then
+  if [ ! -f "$input3" ]; then
+   echo
+   echo "error: file not valid for spc3, $spc3"
+   echo "  input3: \"$input3\""
+   echo
+   exit 1
+  fi
+ fi 
+
+ if [ ! -f "$input1" ]; then
+  echo
+  echo "error: file not valid"
+  echo "  input1: \"$input1\""
+  echo
+  exit 1
+ fi
+
+ if [ ! -f "$input2" ]; then
+  echo
+  echo "error: file not valid"
+  echo "  input2: \"$input2\""
+  echo
+  exit 1
+ fi
+
+ if [ -z "$spc" ]; then
+  echo
+  echo "error: spc name not given"spc="CL2"
+  echo
+  exit 2
+ fi
+
+ if [ -z "$output" ]; then
+  output=$(basename $input1)
+  output=$(fe -f $output)
+  output=${output}_$spc-l$layer-${tstep}_diff.png
+ fi
+}
+
+function plot {
+ get_plot_window
+
+ ncl_script=.ncl-script
+ cat /dev/null>$ncl_script
+ echo "  ;;adapted by slz from Marjan's make_plot.ncl" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  begin" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    input1=\"$input1\"" >>$ncl_script
+ echo "    input2=\"$input2\"" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+  echo "    input3=\"$input3\"" >>$ncl_script; fi
+ echo "    spc=\"$spc\"" >>$ncl_script
+ echo "    spc2=\"$spc2\"" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+  echo "    spc3=\"$spc3\"" >>$ncl_script; fi
+ echo "    tstep=$tstep; 0-120 if time step is 12 min" >>$ncl_script
+ echo "    tstep2=$tstep2; 0-120 if time step is 12 min" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+  echo "    tstep3=$tstep3" >>$ncl_script; fi
+ echo "    layer=$layer; starting from 0" >>$ncl_script
+ echo "    title=\"$title\"" >>$ncl_script
+ echo "    title2=\"$title2\"" >>$ncl_script
+ echo "    output=\"$output\"" >>$ncl_script
+ echo "    scalefactor=$scale; var*scalefactor" >>$ncl_script
+ echo "    scalefactor2=$scale2" >>$ncl_script
+ echo "" >>$ncl_script
+
+ echo "    plot = new(2, graphic)" >>$ncl_script
+
+ echo "    res                 = True" >>$ncl_script
+ echo "    res@gsnDraw         = False" >>$ncl_script
+ echo "    res@gsnFrame        = False" >>$ncl_script
+ echo "    res@cnInfoLabelOn   = False" >>$ncl_script
+ echo "    res@cnFillOn        = True" >>$ncl_script
+ echo "    res@cnFillPalette        = \"GMT_panoply\"; choose colormap" >>$ncl_script
+ echo "    res@lbLabelBarOn    = False; turn off individual cb's" >>$ncl_script
+ echo "" >>$ncl_script
+
+ echo "    res@tiMainString           = title" >>$ncl_script
+ echo "" >>$ncl_script
+
+ echo "    d1 = addfile(input1, \"r\")" >>$ncl_script
+ echo "    d2 = addfile(input2, \"r\")" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+  echo "    d3 = addfile(input3, \"r\")" >>$ncl_script; fi
+ echo "    wks = gsn_open_wks(\"png\",output); Open graphics file" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    var1TMP = wrf_user_getvar(d1, spc, tstep); \"-1\" would retrieve all times" >>$ncl_script
+ echo "    var1o = var1TMP*scalefactor" >>$ncl_script
+ echo "    var2TMP = wrf_user_getvar(d2, spc2, tstep2); \"-1\" would retrieve all times" >>$ncl_script
+ echo "    var2o = var2TMP*scalefactor2" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+ echo "    var3TMP = wrf_user_getvar(d3, spc3, tstep3); \"-1\" would retrieve all times" >>$ncl_script
+ echo "    var3o = var3TMP" >>$ncl_script; fi
+ echo "" >>$ncl_script
+ echo "  ;   -----> For normalizing. var1o=dim_standardize(var1o,-1)" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  ;  var1 = rm_single_dims(var1o)" >>$ncl_script
+ echo "    var1 = var1o(layer,:,:)" >>$ncl_script
+ echo "    var2 = var2o(layer,:,:)" >>$ncl_script
+ if [ ! -z "$spc3" ]; then
+  echo "    var3 = var3o" >>$ncl_script
+  echo "    var1 = var1o(layer,:,:) * var3(layer,:,:)" >>$ncl_script
+  echo "    var2 = var2o(layer,:,:) * var3(layer,:,:)" >>$ncl_script
+ fi
+ echo "  ;var1=0 ;just looking for study area" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res@cnLinesOn       = False" >>$ncl_script
+ echo "    res@cnLineLabelsOn  = False" >>$ncl_script
+ echo "  ;  res@gsnSpreadColors = True" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  ;!!!!!!!!!!!!!!!!!! If you want to customize the label intervals, use ExplicitLevels below." >>$ncl_script
+ if [ -z "$range" ]; then
+#  echo "  res@cnLevelSelectionMode = \"AutomaticLevels\";; \"ExplicitLevels\"" >>$ncl_script
+  :
+ else
+  echo "  res@cnLevelSelectionMode = \"ManualLevels\"" >>$ncl_script
+  min=$(echo $range | cut -d ':' -f 1)
+  max=$(echo $range | cut -d ':' -f 2)
+  spacing=$(python -c "print (1.*($max - $min)/8)")
+  echo "  res@cnMinLevelValF = $min" >>$ncl_script
+  echo "  res@cnMaxLevelValF = $max" >>$ncl_script
+  echo "  res@cnLevelSpacingF = $spacing" >>$ncl_script
+ fi
+ echo "" >>$ncl_script
+ echo "  ;!!!!!!!!!!!!!!!!! -----> If you want a pixelated plot (where you can see the grid cells), uncomment the line below." >>$ncl_script
+ if [ $smooth = false ]; then
+  echo "    res@cnFillMode           = \"RasterFill\"" >>$ncl_script
+ fi
+ echo "  ;!!!!!!!!!!!!!!!!!" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res@gsnLeftString = \" \"" >>$ncl_script
+ echo "    res@gsnRightString = \" \"" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  ; Add map resources" >>$ncl_script
+ echo "    res@mpDataBaseVersion     = \"MediumRes\"          ; Default is LowRes" >>$ncl_script
+ echo "    res@mpOutlineDrawOrder    = \"PostDraw\"           ; Draw map outlines last" >>$ncl_script
+ echo "    res@mpGridAndLimbOn       = False                ; Turn off lat/lon lines" >>$ncl_script
+ echo "  ;  res@pmTickMarkDisplayMode = \"Always\"             ; Turn on map tickmarks" >>$ncl_script
+ echo "    res = set_mp_wrf_map_resources(d1,res)" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res@mpProjection        = \"LambertConformal\"" >>$ncl_script
+ echo "    res@mpLambertParallel1F = $P_ALP" >>$ncl_script
+ echo "    res@mpLambertParallel2F = $P_BET" >>$ncl_script
+ echo "    res@mpLambertMeridianF  = $P_GAM" >>$ncl_script
+ echo "    res@mpLimitMode        = \"Corners\"; Portion of map to zoom" >>$ncl_script
+ echo "    res@mpLeftCornerLonF   = $corner_bottomleft_lon" >>$ncl_script
+ echo "    res@mpLeftCornerLatF   = $corner_bottomleft_lat" >>$ncl_script
+ echo "    res@mpRightCornerLonF  = $corner_topright_lon" >>$ncl_script
+ echo "    res@mpRightCornerLatF  = $corner_topright_lat" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res@tfDoNDCOverlay = True" >>$ncl_script
+ echo "    res@mpGeophysicalLineColor      = \"Black\"" >>$ncl_script
+ echo "    res@mpGeophysicalLineThicknessF = 2" >>$ncl_script
+ echo "    res@mpOutlineSpecifiers = (/\"United States : States\"/)" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  ;  res@mpOutlineBoundarySets = \"GeophysicalAndUSStates\"" >>$ncl_script
+ echo "    res@mpPerimLineColor            = \"Black\"" >>$ncl_script
+ echo "    res@mpUSStateLineColor          = \"Black\"" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res@tiMainFontHeightF      = 0.016              ; smaller title" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "  ; Add label bar resources" >>$ncl_script
+ echo "    res@lbLabelAutoStride = True" >>$ncl_script
+ echo "    res@gsnMaximize     = True    ; Maximize plot in frame" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    res2=res" >>$ncl_script
+ echo "    res2@tiMainString           = title2" >>$ncl_script
+ echo "    plot(0) = gsn_csm_contour_map(wks, var1(:,:), res)" >>$ncl_script
+ echo "    plot(1) = gsn_csm_contour_map(wks, var2(:,:), res2)" >>$ncl_script
+ echo "" >>$ncl_script
+ echo "    resP = True" >>$ncl_script
+ echo "    resP@gsnFrame            = False      ; don't advance frame yet" >>$ncl_script
+ echo "    resP@gsnPanelXWhiteSpacePercent = 5" >>$ncl_script
+ echo "    ; resP@gsnPanelMainString =" >>$ncl_script
+ echo "    resP@gsnPanelLabelBar    = True" >>$ncl_script
+ echo "    resP@lbLabelFontHeightF  = 0.009               ; make labels smaller" >>$ncl_script
+ echo "    resP@lbTitleOn        = True                  ; turn on title" >>$ncl_script
+ echo "    resP@lbTitleString    = \"$unit\"" >>$ncl_script
+ echo "    resP@lbTitleOffsetF = 0.01; move the labelbar down" >>$ncl_script
+ echo "    resP@pmLabelBarOrthogonalPosF = -0.007; move the label down" >>$ncl_script
+ echo "    resP@lbTitleFontHeightF= .012                 ; make title smaller" >>$ncl_script
+ echo "    ;resP@lbTitlePosition  = \"Bottom\"              ; title position" >>$ncl_script
+ if [ $scatter = true ]; then
+  echo "    resP@gsnPanelRight      = 0.67        ; move right from 1.0 to X" >>$ncl_script
+ fi
+ echo "" >>$ncl_script
+
+ echo "    gsn_panel(wks,plot,(/1,2/),resP)               ; now draw as one plot" >>$ncl_script
+##scatter plot
+ if [ $scatter = true ]; then
+  echo "    res3=True" >>$ncl_script
+  echo "    res3@gsnDraw         = False" >>$ncl_script
+  echo "    res3@gsnFrame        = False" >>$ncl_script
+  echo "    res3@tiXAxisString   = title" >>$ncl_script
+  echo "    res3@tiYAxisString   = title2" >>$ncl_script
+# echo "    res3@trXMinF   = -0.1" >>$ncl_script
+# echo "    res3@trXMaxF   = 2" >>$ncl_script
+# echo "    res3@trYMinF   = -0.1" >>$ncl_script
+# echo "    res3@trYMaxF   = 2" >>$ncl_script
+  echo "    res3@gsnMaximize         = True                   ; maximize plot in frame" >>$ncl_script
+  echo "    res3@xyMarkLineModes     = (/\"Markers\"/)  ; choose which have markers" >>$ncl_script
+  echo "    res3@xyMarkers           = 16                     ; choose type of marker" >>$ncl_script
+  echo "    res3@xyMarkerColor       = \"red\"                  ; Marker color" >>$ncl_script
+  echo "    res3@xyMarkerSizeF       = 0.01                  ; Marker size (default 0.01)" >>$ncl_script
+  echo "    plot3 = gsn_csm_xy(wks, var1(layer,:,:), var2(layer,:,:), res3)" >>$ncl_script
+  echo "    resP2 = True" >>$ncl_script
+  echo "    resP2@gsnFrame            = False      ; don't advance frame yet" >>$ncl_script
+  echo "    resP2@gsnPanelXWhiteSpacePercent = 5" >>$ncl_script
+  echo "    resP2@gsnPanelLeft      = 0.67        ; move left from 0 to X" >>$ncl_script
+  echo "    resP2@gsnPanelBottom      = 0.002" >>$ncl_script
+  echo "    gsn_panel(wks,plot3,(/1,1/),resP2)               ; now draw as one plot" >>$ncl_script
+ fi
+ echo "    frame(wks)" >>$ncl_script
+ echo "  end" >>$ncl_script
+
+ cat $ncl_script | ncl
+ if [ $debug = false ]; then
+  rm $ncl_script
+ fi
+}
+
+function get_plot_window {
+ export GRIDDESC=ntile.GRIDDESC
+ export projection=LAM_40N97W ##could be anything
+ export grid=C_36_OAQPS ##just a name
+
+ GDTYP=$(ncdump -h $input1| grep ':GDTYP' | awk '{print $3}')
+ P_ALP=$(ncdump -h $input1| grep ':P_ALP' | awk '{print $3}')
+ P_BET=$(ncdump -h $input1| grep ':P_BET' | awk '{print $3}')
+ P_GAM=$(ncdump -h $input1| grep ':P_GAM' | awk '{print $3}')
+ XCENT=$(ncdump -h $input1| grep ':XCENT' | awk '{print $3}')
+ YCENT=$(ncdump -h $input1| grep ':YCENT' | awk '{print $3}')
+ XORIG=$(ncdump -h $input1| grep ':XORIG' | awk '{print $3}')
+ YORIG=$(ncdump -h $input1| grep ':YORIG' | awk '{print $3}')
+ XCELL=$(ncdump -h $input1| grep ':XCELL' | awk '{print $3}')
+ YCELL=$(ncdump -h $input1| grep ':YCELL' | awk '{print $3}')
+ NCOLS=$(ncdump -h $input1| grep ':NCOLS' | awk '{print $3}')
+ NROWS=$(ncdump -h $input1| grep ':NROWS' | awk '{print $3}')
+ NTHIK=$(ncdump -h $input1| grep ':NTHIK' | awk '{print $3}')
+
+ echo \' \' >$GRIDDESC
+ echo \'$projection\'>>$GRIDDESC
+ echo " $GDTYP $P_ALP $P_BET $P_GAM $XCENT $YCENT" >>$GRIDDESC
+ echo \' \'>>$GRIDDESC
+ echo \'$grid\'>>$GRIDDESC
+ echo \'$projection\' $XORIG $YORIG $XCELL $YCELL $NCOLS $NROWS $NTHIK >>$GRIDDESC
+ echo \' \'>>$GRIDDESC
+
+
+ pi=3.14159265359 ##for radian to degree conversion
+
+ x=$(python -c "print ($XORIG+0.5*$XCELL)") ##cell center
+ y=$(python -c "print ($YORIG+0.5*$YCELL)") ##cell center
+ lonlat=$(lam2ll -l $x $y)
+ lon=$(echo $lonlat | cut -d " " -f 1)
+ lat=$(echo $lonlat | cut -d " " -f 2)
+ corner_bottomleft_lon=$(python -c "print ($lon / $pi * 180)") ##convert to degree
+ corner_bottomleft_lat=$(python -c "print ($lat / $pi * 180)") ##convert to degree
+
+ x=$(python -c "print ($XORIG+($NCOLS - 0.5)*$XCELL)") ##cell center
+ y=$(python -c "print ($YORIG+($NROWS - 0.5)*$YCELL)") ##cell center
+ lonlat=$(lam2ll -l $x $y)
+ lon=$(echo $lonlat | cut -d " " -f 1)
+ lat=$(echo $lonlat | cut -d " " -f 2)
+ corner_topright_lon=$(python -c "print ($lon / $pi * 180)") ##convert to degree
+ corner_topright_lat=$(python -c "print ($lat / $pi * 180)") ##convert to degree
+
+ if [ $debug = false ]; then
+  rm $GRIDDESC
+ fi
+}
+
+main "$@"
+exit 0
+

@@ -1,0 +1,20 @@
+ADJOINT_FILES.F -- minor difference
+advbc_map_adj.F -- cadj, no bc needed for the fwd sweep in the bwd, so fwd bc file name used for bwd
+                -- dadj, bc files needed for the fwd sweep and bwd sweep
+
+
+convcld_acm_b.F
+convcld_acm.F
+define_receptor.F
+driver_bwd.F
+hadv_bwd.F
+init_lgrid.F
+rdbcon_adj.F
+rescld.F
+sciproc_bwd.F
+vppm.F
+xadv_bwd.F
+xadv_rj_fwd.F
+yadv_bwd.F
+yadv_rj_fwd.F
+zadvyppm_bwd.F
